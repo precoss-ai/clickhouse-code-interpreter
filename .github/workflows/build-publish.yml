@@ -1,5 +1,5 @@
 # Build stock ClickHouse/code-interpreter images and push to public GHCR
-# (linux/amd64 + linux/arm64 multi-arch manifests).
+# (linux/amd64 only).
 name: Build and publish
 
 on:
@@ -27,8 +27,10 @@ env:
   REGISTRY: ghcr.io
   IMAGE_OWNER: precoss-ai
   UPSTREAM_URL: https://github.com/ClickHouse/code-interpreter.git
-  # Multi-arch manifest list (QEMU for the non-native arch on ubuntu-latest).
-  PLATFORMS: linux/amd64,linux/arm64
+  # amd64 only: no arm64 consumer is left, and QEMU emulation made the
+  # arm64 half the slow part of every build. Kept a variable so arm64 can
+  # come back.
+  PLATFORMS: linux/amd64
 
 jobs:
   resolve:
@@ -89,10 +91,6 @@ jobs:
           git -C upstream fetch --depth 1 origin "${{ needs.resolve.outputs.sha }}"
           git -C upstream checkout --force "${{ needs.resolve.outputs.sha }}"
 
-      - uses: docker/setup-qemu-action@96fe6ef7f33517b61c61be40b68a1882f3264fb8 # v4.2.0
-        with:
-          platforms: arm64
-
       - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
 
       - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
@@ -116,7 +114,7 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ needs.resolve.outputs.sha }}
-            org.opencontainers.image.description=Unofficial multi-arch (amd64/arm64) build of ClickHouse/code-interpreter (${{ matrix.name }})
+            org.opencontainers.image.description=Unofficial linux/amd64 build of ClickHouse/code-interpreter (${{ matrix.name }})
             org.opencontainers.image.title=${{ matrix.name }}
           provenance: false
           sbom: false
