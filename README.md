@@ -1,7 +1,8 @@
 # clickhouse-code-interpreter (unofficial builds)
 
 CI builds of [ClickHouse/code-interpreter](https://github.com/ClickHouse/code-interpreter)
-published to GHCR as **multi-arch** images (`linux/amd64` + `linux/arm64`).
+published to GHCR. New builds are `linux/amd64` only (older tags may be
+multi-arch, see below).
 
 **Not affiliated with ClickHouse.** Images are stock upstream Dockerfiles at a
 pinned commit; this repo only holds the build workflow and pin.
@@ -20,11 +21,13 @@ pinned commit; this repo only holds the build workflow and pin.
 
 Tags:
 
-- `sha-<12>` — immutable tag from the upstream commit (preferred)
+- `sha-<12>` — tag from the upstream commit (preferred). A rebuild of the same
+  pin pushes it again and overwrites it; pin by digest (`@sha256:…`) for a
+  reference that never changes
 - `latest` — moves with the pin on `main`
 
-Each tag is a multi-arch manifest list. Clients pick `amd64` or `arm64`
-automatically.
+Each build pushes `linux/amd64` only. Older tags that were not rebuilt since
+may still be multi-arch manifest lists (`amd64` + `arm64`).
 
 ```bash
 docker pull ghcr.io/precoss-ai/codeapi-api:sha-4b72e9d01654
