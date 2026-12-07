@@ -29,7 +29,7 @@ env:
   UPSTREAM_URL: https://github.com/ClickHouse/code-interpreter.git
   # amd64 only: no arm64 consumer is left, and QEMU emulation made the
   # arm64 half the slow part of every build. Kept a variable so arm64 can
-  # come back.
+  # come back: add linux/arm64 here and the QEMU step below turns on.
   PLATFORMS: linux/amd64
 
 jobs:
@@ -91,6 +91,12 @@ jobs:
           git -C upstream fetch --depth 1 origin "${{ needs.resolve.outputs.sha }}"
           git -C upstream checkout --force "${{ needs.resolve.outputs.sha }}"
 
+      # Only when PLATFORMS asks for arm64 (emulated on the amd64 runner).
+      - uses: docker/setup-qemu-action@96fe6ef7f33517b61c61be40b68a1882f3264fb8 # v4.2.0
+        if: contains(env.PLATFORMS, 'arm64')
+        with:
+          platforms: arm64
+
       - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
 
       - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
@@ -119,12 +125,29 @@ jobs:
           provenance: false
           sbom: false
 
+      # Fails unless the pushed manifest holds exactly the PLATFORMS list.
       - name: Record digest
         run: |
           set -euo pipefail
           DIGEST="${{ steps.build.outputs.digest }}"
+          REF="${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/${{ matrix.name }}@${DIGEST}"
           echo "${{ matrix.name }}=${DIGEST}" >> "$GITHUB_STEP_SUMMARY"
-          echo "Pushed ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/${{ matrix.name }}@${DIGEST}"
+          echo "Pushed ${REF}"
+          manifest=$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$REF")
+          platform='.os + "/" + .architecture + (if .variant then "/" + .variant else "" end)'
+          if jq -e '.manifests' >/dev/null <<<"$manifest"; then
+            # An index: its platforms, without attestation entries (unknown/unknown).
+            got=$(jq -r "[.manifests[].platform | select(.os != \"unknown\") | $platform] | sort | unique | join(\",\")" <<<"$manifest")
+          else
+            # A single image manifest: the platform is in its config.
+            got=$(docker buildx imagetools inspect --format '{{json .Image}}' "$REF" | jq -r "$platform")
+          fi
+          want=$(tr ',' '\n' <<<"$PLATFORMS" | sed 's/[[:space:]]//g; /^$/d' | sort -u | paste -sd, -)
+          if [ "$got" != "$want" ]; then
+            echo "::error::${{ matrix.name }} pushed platforms '${got}', expected '${want}'"
+            exit 1
+          fi
+          echo "Platforms: ${got}"
           docker buildx imagetools inspect \
             "${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/${{ matrix.name }}:${{ needs.resolve.outputs.tag }}" \
             >> "$GITHUB_STEP_SUMMARY"

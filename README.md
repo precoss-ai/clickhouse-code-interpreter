@@ -1,7 +1,8 @@
 # clickhouse-code-interpreter (unofficial builds)
 
 CI builds of [ClickHouse/code-interpreter](https://github.com/ClickHouse/code-interpreter)
-published to GHCR as `linux/amd64` images.
+published to GHCR. New builds are `linux/amd64` only (older tags may be
+multi-arch, see below).
 
 **Not affiliated with ClickHouse.** Images are stock upstream Dockerfiles at a
 pinned commit; this repo only holds the build workflow and pin.
@@ -20,7 +21,9 @@ pinned commit; this repo only holds the build workflow and pin.
 
 Tags:
 
-- `sha-<12>` — immutable tag from the upstream commit (preferred)
+- `sha-<12>` — tag from the upstream commit (preferred). A rebuild of the same
+  pin pushes it again and overwrites it; pin by digest (`@sha256:…`) for a
+  reference that never changes
 - `latest` — moves with the pin on `main`
 
 Each build pushes `linux/amd64` only. Older tags that were not rebuilt since
